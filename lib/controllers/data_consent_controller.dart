@@ -1,39 +1,95 @@
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// Granular, opt-in consent gates for privacy-sensitive device data.
-///
-/// All categories are disabled by default. Collection and transmission code
-/// must check the relevant flag immediately before accessing or sending data.
-/// This controller does not itself request Android permissions or collect data.
+/// Stores granular consent locally on Android. Every category is opt-in.
 class DataConsentController extends GetxController {
+  static const _channel = MethodChannel('com.example.shopping/privacy');
+
   final deviceInfoAllowed = false.obs;
   final batteryStatusAllowed = false.obs;
   final selectedContactsAllowed = false.obs;
   final notificationMetadataAllowed = false.obs;
+  final isReady = false.obs;
 
-  bool get canCollectAny =>
-      deviceInfoAllowed.value ||
-      batteryStatusAllowed.value ||
-      selectedContactsAllowed.value ||
-      notificationMetadataAllowed.value;
+  @override
+  void onInit() {
+    super.onInit();
+    loadConsent();
+  }
 
-  void setDeviceInfoConsent(bool allowed) =>
-      deviceInfoAllowed.value = allowed;
+  Future<void> loadConsent() async {
+    try {
+      final values = await _channel.invokeMapMethod<String, bool>('loadConsent');
+      deviceInfoAllowed.value = values?['deviceInfo'] ?? false;
+      batteryStatusAllowed.value = values?['batteryStatus'] ?? false;
+      selectedContactsAllowed.value = values?['selectedContacts'] ?? false;
+      notificationMetadataAllowed.value =
+          values?['notificationMetadata'] ?? false;
+    } on PlatformException {
+      revokeInMemory();
+    } finally {
+      isReady.value = true;
+    }
+  }
 
-  void setBatteryStatusConsent(bool allowed) =>
-      batteryStatusAllowed.value = allowed;
+  Future<void> _save(String key, bool value) async {
+    try {
+      await _channel.invokeMethod<void>('saveConsent', {
+        'key': key,
+        'value': value,
+      });
+    } on PlatformException {
+      _setValue(key, false);
+    }
+  }
 
-  /// Consent applies only to contacts explicitly chosen through Android's
-  /// system contact picker, never to a silent address-book dump.
-  void setSelectedContactsConsent(bool allowed) =>
-      selectedContactsAllowed.value = allowed;
+  void _setValue(String key, bool value) {
+    switch (key) {
+      case 'deviceInfo':
+        deviceInfoAllowed.value = value;
+        break;
+      case 'batteryStatus':
+        batteryStatusAllowed.value = value;
+        break;
+      case 'selectedContacts':
+        selectedContactsAllowed.value = value;
+        break;
+      case 'notificationMetadata':
+        notificationMetadataAllowed.value = value;
+        break;
+    }
+  }
 
-  /// Consent applies to notification metadata (source app and time) only.
-  /// Message bodies, OTPs, and private conversation content are excluded.
-  void setNotificationMetadataConsent(bool allowed) =>
-      notificationMetadataAllowed.value = allowed;
+  Future<void> setDeviceInfoConsent(bool value) async {
+    deviceInfoAllowed.value = value;
+    await _save('deviceInfo', value);
+  }
 
-  void revokeAllConsent() {
+  Future<void> setBatteryStatusConsent(bool value) async {
+    batteryStatusAllowed.value = value;
+    await _save('batteryStatus', value);
+  }
+
+  Future<void> setSelectedContactsConsent(bool value) async {
+    selectedContactsAllowed.value = value;
+    await _save('selectedContacts', value);
+  }
+
+  Future<void> setNotificationMetadataConsent(bool value) async {
+    notificationMetadataAllowed.value = value;
+    await _save('notificationMetadata', value);
+  }
+
+  Future<void> revokeAllConsent() async {
+    revokeInMemory();
+    try {
+      await _channel.invokeMethod<void>('clearConsent');
+    } on PlatformException {
+      // In-memory state remains denied even if persistence is unavailable.
+    }
+  }
+
+  void revokeInMemory() {
     deviceInfoAllowed.value = false;
     batteryStatusAllowed.value = false;
     selectedContactsAllowed.value = false;
