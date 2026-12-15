@@ -88,6 +88,10 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "clearSelectedContacts" -> {
+                        preferences.edit().putString("selectedContactsList", PrivacyVault.encrypt("[]")).apply()
+                        result.success(null)
+                    }
                     "readSelectedContacts" -> {
                         if (!preferences.getBoolean("selectedContacts", false)) {
                             result.error("CONSENT_REQUIRED", "Contact consent is disabled.", null)
