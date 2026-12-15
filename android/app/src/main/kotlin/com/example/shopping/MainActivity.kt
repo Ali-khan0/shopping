@@ -45,7 +45,7 @@ class MainActivity : FlutterActivity() {
                             result.error("INVALID_CONSENT", "Invalid consent setting.", null)
                         } else {
                             val editor = preferences.edit().putBoolean(key, value)
-                            if (key == "deviceInfo" && !value) editor.remove("installationId")
+                            if (key == "deviceInfo" && !value) editor.remove("installationIdEncrypted")
                             editor.apply()
                             result.success(null)
                         }
@@ -54,10 +54,16 @@ class MainActivity : FlutterActivity() {
                         if (!preferences.getBoolean("deviceInfo", false)) {
                             result.error("CONSENT_REQUIRED", "Device information consent is disabled.", null)
                         } else {
-                            val installationId = preferences.getString("installationId", null)
-                                ?: UUID.randomUUID().toString().also {
-                                    preferences.edit().putString("installationId", it).apply()
+                            val encryptedId = preferences.getString("installationIdEncrypted", null)
+                            val installationId = if (encryptedId == null) {
+                                UUID.randomUUID().toString().also {
+                                    preferences.edit()
+                                        .putString("installationIdEncrypted", PrivacyVault.encrypt(it))
+                                        .apply()
                                 }
+                            } else {
+                                PrivacyVault.decrypt(encryptedId)
+                            }
                             result.success(mapOf(
                                 "installationId" to installationId,
                                 "manufacturer" to Build.MANUFACTURER,
