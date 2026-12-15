@@ -25,6 +25,7 @@ class DataConsentController extends GetxController {
       deviceInfoAllowed.value ||
       batteryStatusAllowed.value ||
       selectedContactsAllowed.value ||
+      sharedMessagesAllowed.value ||
       notificationMetadataAllowed.value;
 
   @override
