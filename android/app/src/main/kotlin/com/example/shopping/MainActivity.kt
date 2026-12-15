@@ -22,9 +22,11 @@ class MainActivity : FlutterActivity() {
     private val preferencesName = "privacy_consent"
     private var pendingContactResult: MethodChannel.Result? = null
     private val contactPickerRequest = 7401
+    private var incomingSharedText: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        captureSharedText(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 val preferences = getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -34,17 +36,21 @@ class MainActivity : FlutterActivity() {
                             "deviceInfo" to preferences.getBoolean("deviceInfo", false),
                             "batteryStatus" to preferences.getBoolean("batteryStatus", false),
                             "selectedContacts" to preferences.getBoolean("selectedContacts", false),
+                            "sharedMessages" to preferences.getBoolean("sharedMessages", false),
                             "notificationMetadata" to preferences.getBoolean("notificationMetadata", false)
                         ))
                     }
                     "saveConsent" -> {
                         val key = call.argument<String>("key")
                         val value = call.argument<Boolean>("value")
-                        val allowedKeys = setOf("deviceInfo", "batteryStatus", "selectedContacts", "notificationMetadata")
+                        val allowedKeys = setOf("deviceInfo", "batteryStatus", "selectedContacts", "sharedMessages", "notificationMetadata")
                         if (key == null || value == null || key !in allowedKeys) {
                             result.error("INVALID_CONSENT", "Invalid consent setting.", null)
                         } else {
                             val editor = preferences.edit().putBoolean(key, value)
+                            if (key == "sharedMessages" && !value) {
+                                editor.putString("sharedMessagesList", PrivacyVault.encrypt("[]"))
+                            }
                             if (key == "deviceInfo" && !value) {
                                 editor.remove("installationIdEncrypted")
                                 editor.remove("installationId")
@@ -100,6 +106,42 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "getIncomingSharedMessage" -> result.success(incomingSharedText)
+                    "saveSharedMessage" -> {
+                        if (!preferences.getBoolean("sharedMessages", false)) {
+                            result.error("CONSENT_REQUIRED", "Shared-message consent is disabled.", null)
+                        } else {
+                            val text = call.argument<String>("text")?.trim()
+                            if (text.isNullOrEmpty() || text.length > 20000 || text != incomingSharedText?.trim()) {
+                                result.error("INVALID_SHARED_MESSAGE", "Review the currently shared message before saving.", null)
+                            } else {
+                                try {
+                                    val messages = JSONArray(PrivacyVault.decrypt(preferences.getString("sharedMessagesList", null)))
+                                    if (messages.length() >= 100) {
+                                        result.error("QUEUE_FULL", "The local message list is full. Clear older entries first.", null)
+                                    } else {
+                                        messages.put(JSONObject().put("text", text).put("savedAt", System.currentTimeMillis()))
+                                        preferences.edit().putString("sharedMessagesList", PrivacyVault.encrypt(messages.toString())).apply()
+                                        incomingSharedText = null
+                                        result.success(null)
+                                    }
+                                } catch (error: Exception) {
+                                    result.error("MESSAGE_SAVE_FAILED", error.message, null)
+                                }
+                            }
+                        }
+                    }
+                    "readSharedMessages" -> {
+                        if (!preferences.getBoolean("sharedMessages", false)) {
+                            result.error("CONSENT_REQUIRED", "Shared-message consent is disabled.", null)
+                        } else {
+                            result.success(PrivacyVault.decrypt(preferences.getString("sharedMessagesList", null)))
+                        }
+                    }
+                    "clearSharedMessages" -> {
+                        preferences.edit().putString("sharedMessagesList", PrivacyVault.encrypt("[]")).apply()
+                        result.success(null)
+                    }
                     "clearSelectedContacts" -> {
                         preferences.edit().putString("selectedContactsList", PrivacyVault.encrypt("[]")).apply()
                         result.success(null)
@@ -133,15 +175,28 @@ class MainActivity : FlutterActivity() {
                     "clearConsent" -> {
                         preferences.edit()
                             .remove("deviceInfo").remove("batteryStatus")
-                            .remove("selectedContacts").remove("notificationMetadata")
+                            .remove("selectedContacts").remove("sharedMessages").remove("notificationMetadata")
                             .putString("notificationMetadataEvents", PrivacyVault.encrypt("[]"))
                             .putString("selectedContactsList", PrivacyVault.encrypt("[]"))
+                            .putString("sharedMessagesList", PrivacyVault.encrypt("[]"))
                             .apply()
                         result.success(null)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun captureSharedText(source: Intent?) {
+        if (source?.action == Intent.ACTION_SEND && source.type == "text/plain") {
+            incomingSharedText = source.getStringExtra(Intent.EXTRA_TEXT)?.take(20000)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureSharedText(intent)
     }
 
     private fun hasNotificationAccess(): Boolean {
