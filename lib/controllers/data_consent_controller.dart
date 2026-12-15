@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
@@ -12,6 +14,9 @@ class DataConsentController extends GetxController {
   final isReady = false.obs;
   final deviceSummary = <String, dynamic>{}.obs;
   final batteryPercent = RxnInt();
+  final selectedContacts = <Map<String, dynamic>>[].obs;
+  final notificationEvents = <Map<String, dynamic>>[].obs;
+  final notificationAccessEnabled = false.obs;
 
   @override
   void onInit() {
@@ -104,6 +109,57 @@ class DataConsentController extends GetxController {
     return value;
   }
 
+  Future<Map<String, dynamic>?> pickContact() async {
+    if (!selectedContactsAllowed.value) {
+      throw StateError('Contact consent is disabled.');
+    }
+    final contact = await _channel.invokeMapMethod<String, dynamic>('pickPhoneContact');
+    if (contact != null) await loadSelectedContacts();
+    return contact;
+  }
+
+  Future<void> loadSelectedContacts() async {
+    if (!selectedContactsAllowed.value) {
+      selectedContacts.clear();
+      return;
+    }
+    final raw = await _channel.invokeMethod<String>('readSelectedContacts');
+    final decoded = jsonDecode(raw ?? '[]') as List<dynamic>;
+    selectedContacts.assignAll(
+      decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)),
+    );
+  }
+
+  Future<void> checkNotificationAccess() async {
+    notificationAccessEnabled.value =
+        await _channel.invokeMethod<bool>('hasNotificationAccess') ?? false;
+  }
+
+  Future<void> openNotificationAccessSettings() async {
+    await _channel.invokeMethod<void>('openNotificationAccessSettings');
+  }
+
+  Future<void> loadNotificationMetadata() async {
+    if (!notificationMetadataAllowed.value) {
+      notificationEvents.clear();
+      return;
+    }
+    await checkNotificationAccess();
+    if (!notificationAccessEnabled.value) {
+      throw StateError('Enable Android Notification Access first.');
+    }
+    final raw = await _channel.invokeMethod<String>('readNotificationMetadata');
+    final decoded = jsonDecode(raw ?? '[]') as List<dynamic>;
+    notificationEvents.assignAll(
+      decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)),
+    );
+  }
+
+  Future<void> clearNotificationMetadata() async {
+    await _channel.invokeMethod<void>('clearNotificationMetadata');
+    notificationEvents.clear();
+  }
+
   Future<void> revokeAllConsent() async {
     revokeInMemory();
     try {
@@ -115,6 +171,9 @@ class DataConsentController extends GetxController {
 
   void revokeInMemory() {
     deviceSummary.clear();
+    selectedContacts.clear();
+    notificationEvents.clear();
+    notificationAccessEnabled.value = false;
     batteryPercent.value = null;
     deviceInfoAllowed.value = false;
     batteryStatusAllowed.value = false;
