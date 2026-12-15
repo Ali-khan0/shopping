@@ -44,7 +44,9 @@ class MainActivity : FlutterActivity() {
                         if (key == null || value == null || key !in allowedKeys) {
                             result.error("INVALID_CONSENT", "Invalid consent setting.", null)
                         } else {
-                            preferences.edit().putBoolean(key, value).apply()
+                            val editor = preferences.edit().putBoolean(key, value)
+                            if (key == "deviceInfo" && !value) editor.remove("installationId")
+                            editor.apply()
                             result.success(null)
                         }
                     }
@@ -154,7 +156,7 @@ class MainActivity : FlutterActivity() {
         try {
             cursor = contentResolver.query(
                 uri,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
                 null, null, null
             )
             if (cursor != null && cursor.moveToFirst()) {
