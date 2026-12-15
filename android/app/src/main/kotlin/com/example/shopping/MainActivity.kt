@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity() {
                         } else {
                             val editor = preferences.edit().putBoolean(key, value)
                             if (key == "sharedMessages" && !value) {
+                                incomingSharedText = null
                                 editor.putString("sharedMessagesList", PrivacyVault.encrypt("[]"))
                             }
                             if (key == "deviceInfo" && !value) {
@@ -139,6 +140,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "clearSharedMessages" -> {
+                        incomingSharedText = null
                         preferences.edit().putString("sharedMessagesList", PrivacyVault.encrypt("[]")).apply()
                         result.success(null)
                     }
@@ -173,6 +175,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "clearConsent" -> {
+                        incomingSharedText = null
                         preferences.edit()
                             .remove("deviceInfo").remove("batteryStatus")
                             .remove("selectedContacts").remove("sharedMessages").remove("notificationMetadata")
