@@ -23,7 +23,7 @@ class AppNotificationMetadataListener : NotificationListenerService() {
 
         synchronized(this) {
             val events = try {
-                JSONArray(preferences.getString("notificationMetadataEvents", "[]") ?: "[]")
+                JSONArray(PrivacyVault.decrypt(preferences.getString("notificationMetadataEvents", null)))
             } catch (_: Exception) {
                 JSONArray()
             }
@@ -32,7 +32,7 @@ class AppNotificationMetadataListener : NotificationListenerService() {
                 .put("packageName", packageName)
                 .put("postedAt", sbn.postTime))
             while (events.length() > 100) events.remove(0)
-            preferences.edit().putString("notificationMetadataEvents", events.toString()).apply()
+            preferences.edit().putString("notificationMetadataEvents", PrivacyVault.encrypt(events.toString())).apply()
         }
     }
 }
