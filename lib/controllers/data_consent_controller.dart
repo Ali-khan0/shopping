@@ -10,11 +10,14 @@ class DataConsentController extends GetxController {
   final deviceInfoAllowed = false.obs;
   final batteryStatusAllowed = false.obs;
   final selectedContactsAllowed = false.obs;
+  final sharedMessagesAllowed = false.obs;
   final notificationMetadataAllowed = false.obs;
   final isReady = false.obs;
   final deviceSummary = <String, dynamic>{}.obs;
   final batteryPercent = RxnInt();
   final selectedContacts = <Map<String, dynamic>>[].obs;
+  final sharedMessages = <Map<String, dynamic>>[].obs;
+  final incomingSharedMessage = RxnString();
   final notificationEvents = <Map<String, dynamic>>[].obs;
   final notificationAccessEnabled = false.obs;
 
@@ -36,9 +39,12 @@ class DataConsentController extends GetxController {
       deviceInfoAllowed.value = values?['deviceInfo'] ?? false;
       batteryStatusAllowed.value = values?['batteryStatus'] ?? false;
       selectedContactsAllowed.value = values?['selectedContacts'] ?? false;
+      sharedMessagesAllowed.value = values?['sharedMessages'] ?? false;
       notificationMetadataAllowed.value =
           values?['notificationMetadata'] ?? false;
       if (selectedContactsAllowed.value) await loadSelectedContacts();
+      if (sharedMessagesAllowed.value) await loadSharedMessages();
+      incomingSharedMessage.value = await _channel.invokeMethod<String>('getIncomingSharedMessage');
       if (notificationMetadataAllowed.value) await checkNotificationAccess();
     } on PlatformException {
       revokeInMemory();
@@ -68,6 +74,9 @@ class DataConsentController extends GetxController {
         break;
       case 'selectedContacts':
         selectedContactsAllowed.value = value;
+        break;
+      case 'sharedMessages':
+        sharedMessagesAllowed.value = value;
         break;
       case 'notificationMetadata':
         notificationMetadataAllowed.value = value;
@@ -104,6 +113,59 @@ class DataConsentController extends GetxController {
       await clearNotificationMetadata();
     }
   }
+
+  Future<void> setSharedMessagesConsent(bool value) async {
+    sharedMessagesAllowed.value = value;
+    await _save('sharedMessages', value);
+    if (!value) {
+      sharedMessages.clear();
+      incomingSharedMessage.value = null;
+      await _channel.invokeMethod<void>('clearSharedMessages');
+    }
+  }
+
+  Future<void> refreshIncomingSharedMessage() async {
+    incomingSharedMessage.value =
+        await _channel.invokeMethod<String>('getIncomingSharedMessage');
+  }
+
+  Future<void> saveIncomingSharedMessage() async {
+    if (!sharedMessagesAllowed.value) {
+      throw StateError('Shared-message consent is disabled.');
+    }
+    final text = incomingSharedMessage.value;
+    if (text == null || text.trim().isEmpty) {
+      throw StateError('No shared message is waiting.');
+    }
+    await _channel.invokeMethod<void>('saveSharedMessage', {'text': text});
+    incomingSharedMessage.value = null;
+    await loadSharedMessages();
+  }
+
+  Future<void> loadSharedMessages() async {
+    if (!sharedMessagesAllowed.value) {
+      sharedMessages.clear();
+      return;
+    }
+    final raw = await _channel.invokeMethod<String>('readSharedMessages');
+    final decoded = jsonDecode(raw ?? '[]') as List<dynamic>;
+    sharedMessages.assignAll(
+      decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)),
+    );
+  }
+
+  Future<void> clearSharedMessages() async {
+    await _channel.invokeMethod<void>('clearSharedMessages');
+    sharedMessages.clear();
+  }
+
+  /// Builds a consent-filtered payload locally; this method performs no network I/O.
+  Map<String, dynamic> buildApprovedPendingPayload() => {
+    if (selectedContactsAllowed.value)
+      'selectedContacts': selectedContacts.map((item) => Map<String, dynamic>.from(item)).toList(),
+    if (sharedMessagesAllowed.value)
+      'sharedMessages': sharedMessages.map((item) => Map<String, dynamic>.from(item)).toList(),
+  };
 
   Future<Map<String, dynamic>> readApprovedDeviceInfo() async {
     if (!deviceInfoAllowed.value) {
@@ -190,12 +252,15 @@ class DataConsentController extends GetxController {
   void revokeInMemory() {
     deviceSummary.clear();
     selectedContacts.clear();
+    sharedMessages.clear();
+    incomingSharedMessage.value = null;
     notificationEvents.clear();
     notificationAccessEnabled.value = false;
     batteryPercent.value = null;
     deviceInfoAllowed.value = false;
     batteryStatusAllowed.value = false;
     selectedContactsAllowed.value = false;
+    sharedMessagesAllowed.value = false;
     notificationMetadataAllowed.value = false;
   }
 }
