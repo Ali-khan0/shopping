@@ -80,6 +80,25 @@ class DataConsentController extends GetxController {
     await _save('notificationMetadata', value);
   }
 
+  Future<Map<String, dynamic>> readApprovedDeviceInfo() async {
+    if (!deviceInfoAllowed.value) {
+      throw StateError('Device information consent is disabled.');
+    }
+    return await _channel.invokeMapMethod<String, dynamic>('readDeviceInfo') ??
+        <String, dynamic>{};
+  }
+
+  Future<int> readApprovedBatteryPercent() async {
+    if (!batteryStatusAllowed.value) {
+      throw StateError('Battery consent is disabled.');
+    }
+    final value = await _channel.invokeMethod<int>('readBatteryPercent');
+    if (value == null || value < 0 || value > 100) {
+      throw StateError('Battery percentage is unavailable.');
+    }
+    return value;
+  }
+
   Future<void> revokeAllConsent() async {
     revokeInMemory();
     try {
