@@ -69,6 +69,60 @@ class PrivacyConsentPage extends StatelessWidget {
               value: consent.notificationMetadataAllowed.value,
               onChanged: consent.setNotificationMetadataConsent,
             ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  if (consent.deviceInfoAllowed.value) {
+                    await consent.readApprovedDeviceInfo();
+                  }
+                  if (consent.batteryStatusAllowed.value) {
+                    await consent.readApprovedBatteryPercent();
+                  }
+                  if (!consent.deviceInfoAllowed.value &&
+                      !consent.batteryStatusAllowed.value) {
+                    Get.snackbar('No consent enabled',
+                        'Enable device information or battery access first.');
+                  }
+                } catch (error) {
+                  Get.snackbar('Unable to read data', error.toString());
+                }
+              },
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Preview approved device data'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            if (consent.deviceSummary.isNotEmpty ||
+                consent.batteryPercent.value != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Local preview',
+                          style: theme.textTheme.titleMedium),
+                      if (consent.deviceSummary.isNotEmpty)
+                        Text('Device: ${consent.deviceSummary['manufacturer']} '
+                            '${consent.deviceSummary['model']}'),
+                      if (consent.deviceSummary['installationId'] != null)
+                        SelectableText(
+                            'App installation ID: ${consent.deviceSummary['installationId']}'),
+                      if (consent.batteryPercent.value != null)
+                        Text('Battery: ${consent.batteryPercent.value}%'),
+                      const SizedBox(height: 6),
+                      const Text('This preview stays on this device.'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
