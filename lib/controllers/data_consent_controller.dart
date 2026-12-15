@@ -72,11 +72,13 @@ class DataConsentController extends GetxController {
   Future<void> setDeviceInfoConsent(bool value) async {
     deviceInfoAllowed.value = value;
     await _save('deviceInfo', value);
+    if (!value) deviceSummary.clear();
   }
 
   Future<void> setBatteryStatusConsent(bool value) async {
     batteryStatusAllowed.value = value;
     await _save('batteryStatus', value);
+    if (!value) batteryPercent.value = null;
   }
 
   Future<void> setSelectedContactsConsent(bool value) async {
