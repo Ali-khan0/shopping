@@ -10,6 +10,8 @@ class DataConsentController extends GetxController {
   final selectedContactsAllowed = false.obs;
   final notificationMetadataAllowed = false.obs;
   final isReady = false.obs;
+  final deviceSummary = <String, dynamic>{}.obs;
+  final batteryPercent = RxnInt();
 
   @override
   void onInit() {
@@ -84,8 +86,10 @@ class DataConsentController extends GetxController {
     if (!deviceInfoAllowed.value) {
       throw StateError('Device information consent is disabled.');
     }
-    return await _channel.invokeMapMethod<String, dynamic>('readDeviceInfo') ??
+    final value = await _channel.invokeMapMethod<String, dynamic>('readDeviceInfo') ??
         <String, dynamic>{};
+    deviceSummary.assignAll(value);
+    return value;
   }
 
   Future<int> readApprovedBatteryPercent() async {
@@ -96,6 +100,7 @@ class DataConsentController extends GetxController {
     if (value == null || value < 0 || value > 100) {
       throw StateError('Battery percentage is unavailable.');
     }
+    batteryPercent.value = value;
     return value;
   }
 
