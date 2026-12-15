@@ -1,23 +1,24 @@
 # Project Tasks
 
 ## Privacy and consent foundation
-- ✅ Add GetX dependency to `pubspec.yaml`.
-- ✅ Create `BackgroundController` placeholder.
-- ✅ Add `DataConsentController` with granular consent disabled by default and a revoke-all method.
-- ⏳ Build a clear in-app disclosure and consent screen explaining each data category, purpose, destination, retention, and revocation.
-- ⏳ Persist consent choices securely and re-check consent immediately before every collection and upload.
-- ⏳ Add a visible foreground-service notification with a stop action and a reliable in-app stop control.
+- ✅ Add GetX dependency.
+- ✅ Add granular consent categories, disabled by default.
+- ✅ Persist consent choices in Android SharedPreferences.
+- ✅ Add a privacy screen that explains each category and provides revoke-all.
+- ⏳ Add automated tests for consent loading, saving, and revocation.
 
-## Data categories and platform integration
-- ⏳ Device information: use an app-scoped installation identifier and device model/name where supported; do not collect IMEI, serial number, or other hardware identifiers.
-- ⏳ Battery percentage: request only the platform access needed and collect only after explicit opt-in.
-- ⏳ Installed apps: do not silently enumerate or upload the full installed-app inventory; if a legitimate feature needs app selection, show a user-visible picker and limit access to selected apps.
-- ⏳ Contacts: use Android's system contact picker so the user chooses individual contacts; do not dump the address book.
-- ⏳ Notifications: require the user to enable Android Notification Access in system settings, explain the special access clearly, and limit any implementation to explicitly selected apps and non-content metadata. Do not collect message bodies, OTPs, or private conversation contents (including WhatsApp messages).
+## Approved data categories
+- ⏳ Device information: app-scoped installation ID and device model only; never IMEI or serial number.
+- ⏳ Battery percentage: collect only after explicit opt-in.
+- ⏳ Contacts: implement Android system contact picker for individually selected contacts only; never read the full address book.
+- ⏳ Installed apps: do not enumerate or upload the installed-app inventory. If needed for a valid user-facing feature, allow user-selected apps through a system-mediated selection flow.
+- ⏳ Notifications: any future integration must require the user to enable Android Notification Access in system settings and must exclude notification text, OTPs, message bodies, recipients, and private conversation content. Only minimal app/source metadata may be considered.
 
-## Background execution, transmission, and verification
-- ⏳ Implement Android foreground data-sync service, notification channel, runtime notification permission handling, and Android-version-specific restrictions.
-- ⏳ Define the API destination, payload schema, transport security, authentication, retention, and deletion behavior.
-- ⏳ Implement upload only for individually consented categories; no consent means no collection and no transmission.
-- ⏳ Add revocation handling that stops collection, cancels pending uploads, and supports deletion of previously uploaded data.
+## Background execution and data handling
+- ⏳ Implement an explicit, user-started Android foreground service with a persistent notification and stop action.
+- ⏳ Implement Android runtime permission and special-access flows with clear explanations.
+- ⏳ Define an API destination, authentication, encrypted transport, payload schema, retention, and deletion policy before enabling uploads.
+- ⏳ Gate each collection and upload operation on the matching persisted consent; fail closed if consent cannot be read.
+- ⏳ Add revocation handling that stops work, cancels pending uploads, and supports deletion of previously uploaded data.
 - ⏳ Test permission denial, partial consent, revocation, offline behavior, service stop, and supported Android versions.
+- ⏳ Run `flutter pub get`, `flutter analyze`, and Android build/tests in a Flutter/Android environment.
