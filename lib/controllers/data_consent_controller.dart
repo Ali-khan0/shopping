@@ -18,6 +18,12 @@ class DataConsentController extends GetxController {
   final notificationEvents = <Map<String, dynamic>>[].obs;
   final notificationAccessEnabled = false.obs;
 
+  bool get canCollectAny =>
+      deviceInfoAllowed.value ||
+      batteryStatusAllowed.value ||
+      selectedContactsAllowed.value ||
+      notificationMetadataAllowed.value;
+
   @override
   void onInit() {
     super.onInit();
