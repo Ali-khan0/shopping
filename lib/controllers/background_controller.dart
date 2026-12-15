@@ -7,6 +7,29 @@ import 'data_consent_controller.dart';
 class BackgroundController extends GetxController {
   bool get isTransmissionConfigured => false;
 
+  /// Refreshes consent-approved records and returns a local payload for a
+  /// future, separately authorized sender. This never performs network I/O.
+  Future<Map<String, dynamic>> preparePendingData() async {
+    if (!Get.isRegistered<DataConsentController>()) {
+      throw StateError('Privacy consent has not been initialized.');
+    }
+    final consent = Get.find<DataConsentController>();
+    if (!consent.isReady.value) {
+      await consent.loadConsent();
+    }
+    if (consent.selectedContactsAllowed.value) {
+      await consent.loadSelectedContacts();
+    }
+    if (consent.sharedMessagesAllowed.value) {
+      await consent.loadSharedMessages();
+    }
+    final payload = consent.buildApprovedPendingPayload();
+    if (payload.isEmpty) {
+      throw StateError('No contact or message records have been approved.');
+    }
+    return payload;
+  }
+
   /// Fails closed: no data is collected or transmitted by this placeholder.
   Future<void> sendData() async {
     if (!Get.isRegistered<DataConsentController>()) {
