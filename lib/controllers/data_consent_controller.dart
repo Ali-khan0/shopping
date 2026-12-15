@@ -82,11 +82,19 @@ class DataConsentController extends GetxController {
   Future<void> setSelectedContactsConsent(bool value) async {
     selectedContactsAllowed.value = value;
     await _save('selectedContacts', value);
+    if (!value) {
+      selectedContacts.clear();
+      await _channel.invokeMethod<void>('clearSelectedContacts');
+    }
   }
 
   Future<void> setNotificationMetadataConsent(bool value) async {
     notificationMetadataAllowed.value = value;
     await _save('notificationMetadata', value);
+    if (!value) {
+      notificationEvents.clear();
+      await clearNotificationMetadata();
+    }
   }
 
   Future<Map<String, dynamic>> readApprovedDeviceInfo() async {
