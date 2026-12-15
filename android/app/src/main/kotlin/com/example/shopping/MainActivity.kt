@@ -45,7 +45,10 @@ class MainActivity : FlutterActivity() {
                             result.error("INVALID_CONSENT", "Invalid consent setting.", null)
                         } else {
                             val editor = preferences.edit().putBoolean(key, value)
-                            if (key == "deviceInfo" && !value) editor.remove("installationIdEncrypted")
+                            if (key == "deviceInfo" && !value) {
+                                editor.remove("installationIdEncrypted")
+                                editor.remove("installationId")
+                            }
                             editor.apply()
                             result.success(null)
                         }
