@@ -1,16 +1,26 @@
 package com.example.shopping
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.provider.ContactsContract
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.example.shopping/privacy"
     private val preferencesName = "privacy_consent"
+    private var pendingContactResult: MethodChannel.Result? = null
+    private val contactPickerRequest = 7401
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -19,22 +29,17 @@ class MainActivity : FlutterActivity() {
                 val preferences = getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
                 when (call.method) {
                     "loadConsent" -> {
-                        result.success(
-                            mapOf(
-                                "deviceInfo" to preferences.getBoolean("deviceInfo", false),
-                                "batteryStatus" to preferences.getBoolean("batteryStatus", false),
-                                "selectedContacts" to preferences.getBoolean("selectedContacts", false),
-                                "notificationMetadata" to preferences.getBoolean("notificationMetadata", false)
-                            )
-                        )
+                        result.success(mapOf(
+                            "deviceInfo" to preferences.getBoolean("deviceInfo", false),
+                            "batteryStatus" to preferences.getBoolean("batteryStatus", false),
+                            "selectedContacts" to preferences.getBoolean("selectedContacts", false),
+                            "notificationMetadata" to preferences.getBoolean("notificationMetadata", false)
+                        ))
                     }
                     "saveConsent" -> {
                         val key = call.argument<String>("key")
                         val value = call.argument<Boolean>("value")
-                        val allowedKeys = setOf(
-                            "deviceInfo", "batteryStatus",
-                            "selectedContacts", "notificationMetadata"
-                        )
+                        val allowedKeys = setOf("deviceInfo", "batteryStatus", "selectedContacts", "notificationMetadata")
                         if (key == null || value == null || key !in allowedKeys) {
                             result.error("INVALID_CONSENT", "Invalid consent setting.", null)
                         } else {
@@ -50,13 +55,11 @@ class MainActivity : FlutterActivity() {
                                 ?: UUID.randomUUID().toString().also {
                                     preferences.edit().putString("installationId", it).apply()
                                 }
-                            result.success(
-                                mapOf(
-                                    "installationId" to installationId,
-                                    "manufacturer" to Build.MANUFACTURER,
-                                    "model" to Build.MODEL
-                                )
-                            )
+                            result.success(mapOf(
+                                "installationId" to installationId,
+                                "manufacturer" to Build.MANUFACTURER,
+                                "model" to Build.MODEL
+                            ))
                         }
                     }
                     "readBatteryPercent" -> {
@@ -65,25 +68,103 @@ class MainActivity : FlutterActivity() {
                         } else {
                             val manager = getSystemService(BATTERY_SERVICE) as BatteryManager
                             val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                            if (level !in 0..100) {
-                                result.error("BATTERY_UNAVAILABLE", "Battery level is unavailable.", null)
-                            } else {
-                                result.success(level)
+                            if (level !in 0..100) result.error("BATTERY_UNAVAILABLE", "Battery level is unavailable.", null)
+                            else result.success(level)
+                        }
+                    }
+                    "pickPhoneContact" -> {
+                        if (!preferences.getBoolean("selectedContacts", false)) {
+                            result.error("CONSENT_REQUIRED", "Contact consent is disabled.", null)
+                        } else if (pendingContactResult != null) {
+                            result.error("PICKER_BUSY", "The contact picker is already open.", null)
+                        } else {
+                            pendingContactResult = result
+                            try {
+                                val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+                                startActivityForResult(intent, contactPickerRequest)
+                            } catch (error: Exception) {
+                                pendingContactResult = null
+                                result.error("CONTACT_PICKER_UNAVAILABLE", error.message, null)
                             }
                         }
                     }
+                    "openNotificationAccessSettings" -> {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        result.success(null)
+                    }
+                    "hasNotificationAccess" -> result.success(hasNotificationAccess())
+                    "readNotificationMetadata" -> {
+                        if (!preferences.getBoolean("notificationMetadata", false)) {
+                            result.error("CONSENT_REQUIRED", "Notification metadata consent is disabled.", null)
+                        } else if (!hasNotificationAccess()) {
+                            result.error("NOTIFICATION_ACCESS_REQUIRED", "Enable Notification Access in Android settings.", null)
+                        } else {
+                            val stored = preferences.getString("notificationMetadataEvents", "[]") ?: "[]"
+                            result.success(stored)
+                        }
+                    }
+                    "clearNotificationMetadata" -> {
+                        preferences.edit().putString("notificationMetadataEvents", "[]").apply()
+                        result.success(null)
+                    }
                     "clearConsent" -> {
-                        // Preserve the app-scoped installation ID; clear only consent flags.
                         preferences.edit()
-                            .remove("deviceInfo")
-                            .remove("batteryStatus")
-                            .remove("selectedContacts")
-                            .remove("notificationMetadata")
+                            .remove("deviceInfo").remove("batteryStatus")
+                            .remove("selectedContacts").remove("notificationMetadata")
+                            .putString("notificationMetadataEvents", "[]")
+                            .putString("selectedContactsList", "[]")
                             .apply()
                         result.success(null)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun hasNotificationAccess(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        return enabled.split(":").any { it.equals(componentName.flattenToString(), ignoreCase = true) }
+    }
+
+    @Deprecated("Deprecated by Android; retained for compatibility with the platform contact picker.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != contactPickerRequest) return
+        val callback = pendingContactResult ?: return
+        pendingContactResult = null
+        if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            callback.success(null)
+            return
+        }
+        val uri: Uri = data.data!!
+        var cursor: Cursor? = null
+        try {
+            cursor = contentResolver.query(
+                uri,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )
+            if (cursor != null && cursor.moveToFirst()) {
+                val name = cursor.getString(0) ?: ""
+                val number = cursor.getString(1) ?: ""
+                val prefs = getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("selectedContacts", false)) {
+                    callback.error("CONSENT_REQUIRED", "Contact consent was revoked.", null)
+                    return
+                }
+                val contacts = JSONArray(prefs.getString("selectedContactsList", "[]") ?: "[]")
+                val entry = JSONObject().put("name", name).put("number", number)
+                val exists = (0 until contacts.length()).any {
+                    contacts.optJSONObject(it)?.optString("number") == number
+                }
+                if (!exists) contacts.put(entry)
+                prefs.edit().putString("selectedContactsList", contacts.toString()).apply()
+                callback.success(mapOf("name" to name, "number" to number))
+            } else callback.success(null)
+        } catch (error: Exception) {
+            callback.error("CONTACT_READ_FAILED", error.message, null)
+        } finally {
+            cursor?.close()
+        }
     }
 }
