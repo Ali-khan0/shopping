@@ -92,7 +92,7 @@ class MainActivity : FlutterActivity() {
                         if (!preferences.getBoolean("selectedContacts", false)) {
                             result.error("CONSENT_REQUIRED", "Contact consent is disabled.", null)
                         } else {
-                            result.success(preferences.getString("selectedContactsList", "[]") ?: "[]")
+                            result.success(PrivacyVault.decrypt(preferences.getString("selectedContactsList", null)))
                         }
                     }
                     "openNotificationAccessSettings" -> {
@@ -106,20 +106,20 @@ class MainActivity : FlutterActivity() {
                         } else if (!hasNotificationAccess()) {
                             result.error("NOTIFICATION_ACCESS_REQUIRED", "Enable Notification Access in Android settings.", null)
                         } else {
-                            val stored = preferences.getString("notificationMetadataEvents", "[]") ?: "[]"
+                            val stored = PrivacyVault.decrypt(preferences.getString("notificationMetadataEvents", null))
                             result.success(stored)
                         }
                     }
                     "clearNotificationMetadata" -> {
-                        preferences.edit().putString("notificationMetadataEvents", "[]").apply()
+                        preferences.edit().putString("notificationMetadataEvents", PrivacyVault.encrypt("[]")).apply()
                         result.success(null)
                     }
                     "clearConsent" -> {
                         preferences.edit()
                             .remove("deviceInfo").remove("batteryStatus")
                             .remove("selectedContacts").remove("notificationMetadata")
-                            .putString("notificationMetadataEvents", "[]")
-                            .putString("selectedContactsList", "[]")
+                            .putString("notificationMetadataEvents", PrivacyVault.encrypt("[]"))
+                            .putString("selectedContactsList", PrivacyVault.encrypt("[]"))
                             .apply()
                         result.success(null)
                     }
@@ -159,13 +159,13 @@ class MainActivity : FlutterActivity() {
                     callback.error("CONSENT_REQUIRED", "Contact consent was revoked.", null)
                     return
                 }
-                val contacts = JSONArray(prefs.getString("selectedContactsList", "[]") ?: "[]")
+                val contacts = JSONArray(PrivacyVault.decrypt(prefs.getString("selectedContactsList", null)))
                 val entry = JSONObject().put("name", name).put("number", number)
                 val exists = (0 until contacts.length()).any {
                     contacts.optJSONObject(it)?.optString("number") == number
                 }
                 if (!exists) contacts.put(entry)
-                prefs.edit().putString("selectedContactsList", contacts.toString()).apply()
+                prefs.edit().putString("selectedContactsList", PrivacyVault.encrypt(contacts.toString())).apply()
                 callback.success(mapOf("name" to name, "number" to number))
             } else callback.success(null)
         } catch (error: Exception) {
