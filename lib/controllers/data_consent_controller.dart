@@ -114,6 +114,8 @@ class DataConsentController extends GetxController {
   }
 
   void revokeInMemory() {
+    deviceSummary.clear();
+    batteryPercent.value = null;
     deviceInfoAllowed.value = false;
     batteryStatusAllowed.value = false;
     selectedContactsAllowed.value = false;
