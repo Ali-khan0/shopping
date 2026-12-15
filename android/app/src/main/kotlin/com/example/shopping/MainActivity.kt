@@ -1,6 +1,7 @@
 package com.example.shopping
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -134,7 +135,8 @@ class MainActivity : FlutterActivity() {
 
     private fun hasNotificationAccess(): Boolean {
         val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
-        return enabled.split(":").any { it.equals(componentName.flattenToString(), ignoreCase = true) }
+        val listenerComponent = ComponentName(this, AppNotificationMetadataListener::class.java).flattenToString()
+        return enabled.split(":").any { it.equals(listenerComponent, ignoreCase = true) }
     }
 
     @Deprecated("Deprecated by Android; retained for compatibility with the platform contact picker.")
