@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../controllers/data_consent_controller.dart';
+
+class PrivacyConsentPage extends StatelessWidget {
+  const PrivacyConsentPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final consent = Get.put(DataConsentController());
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Privacy & permissions'),
+        centerTitle: false,
+      ),
+      body: Obx(() {
+        if (!consent.isReady.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Icon(Icons.shield_outlined,
+                size: 48, color: theme.colorScheme.primary),
+            const SizedBox(height: 12),
+            Text('Your data. Your choice.',
+                style: theme.textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(
+              'Every category starts disabled. Turning on a switch records your '
+              'choice on this device only. This screen does not upload anything. '
+              'You can revoke your choices at any time.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 20),
+            _ConsentTile(
+              icon: Icons.phone_android,
+              title: 'Device information',
+              description:
+                  'App-scoped installation ID and device model. No IMEI or serial number.',
+              value: consent.deviceInfoAllowed.value,
+              onChanged: consent.setDeviceInfoConsent,
+            ),
+            _ConsentTile(
+              icon: Icons.battery_charging_full,
+              title: 'Battery percentage',
+              description: 'Current battery level only.',
+              value: consent.batteryStatusAllowed.value,
+              onChanged: consent.setBatteryStatusConsent,
+            ),
+            _ConsentTile(
+              icon: Icons.contacts_outlined,
+              title: 'Selected contacts',
+              description:
+                  'Only contacts you individually choose in Android’s contact picker. No address-book scanning.',
+              value: consent.selectedContactsAllowed.value,
+              onChanged: consent.setSelectedContactsConsent,
+            ),
+            _ConsentTile(
+              icon: Icons.notifications_active_outlined,
+              title: 'Notification metadata',
+              description:
+                  'Requires separate Android Notification Access. Limited to app name and notification time; message text, OTPs and private content are excluded.',
+              value: consent.notificationMetadataAllowed.value,
+              onChanged: consent.setNotificationMetadataConsent,
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Text(
+                'No data is collected or sent by this consent screen. '
+                'Collection features must be implemented separately and must '
+                'check the matching consent immediately before use. A server '
+                'destination and retention policy must be disclosed before any upload.',
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: consent.revokeAllConsent,
+              icon: const Icon(Icons.block),
+              label: const Text('Revoke all permissions'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _ConsentTile extends StatelessWidget {
+  const _ConsentTile({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: SwitchListTile(
+        secondary: Icon(icon),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(description),
+        ),
+        value: value,
+        onChanged: onChanged,
+        isThreeLine: true,
+      ),
+    );
+  }
+}
