@@ -47,7 +47,7 @@ object PrivacyVault {
     }
 
     fun decrypt(encoded: String?): String {
-        if (encoded.isNullOrBlank()) return "[]"
+        if (encoded.isNullOrBlank() || encoded == "[]") return "[]"
         val combined = Base64.decode(encoded, Base64.NO_WRAP)
         require(combined.size > 12) { "Encrypted data is invalid." }
         val iv = combined.copyOfRange(0, 12)
