@@ -32,6 +32,8 @@ class DataConsentController extends GetxController {
       selectedContactsAllowed.value = values?['selectedContacts'] ?? false;
       notificationMetadataAllowed.value =
           values?['notificationMetadata'] ?? false;
+      if (selectedContactsAllowed.value) await loadSelectedContacts();
+      if (notificationMetadataAllowed.value) await checkNotificationAccess();
     } on PlatformException {
       revokeInMemory();
     } finally {
