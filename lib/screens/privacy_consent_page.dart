@@ -62,6 +62,14 @@ class PrivacyConsentPage extends StatelessWidget {
               onChanged: consent.setSelectedContactsConsent,
             ),
             _ConsentTile(
+              icon: Icons.markunread_outlined,
+              title: 'Messages shared by you',
+              description:
+                  'Import only individual messages that you explicitly share to Shopping from your messaging app. No SMS inbox permission or automatic inbox scanning.',
+              value: consent.sharedMessagesAllowed.value,
+              onChanged: consent.setSharedMessagesConsent,
+            ),
+            _ConsentTile(
               icon: Icons.notifications_active_outlined,
               title: 'Notification metadata',
               description:
@@ -142,6 +150,62 @@ class PrivacyConsentPage extends StatelessWidget {
                     subtitle: Text(contact['number']?.toString() ?? ''),
                   )),
             ],
+            if (consent.sharedMessagesAllowed.value) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'To add a message: open your messaging app, choose one message, tap Share, and select Shopping. Review it here before saving.',
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await consent.refreshIncomingSharedMessage();
+                    if (consent.incomingSharedMessage.value == null) {
+                      Get.snackbar('No shared message', 'Share one message from your messaging app to Shopping first.');
+                    }
+                  } catch (error) {
+                    Get.snackbar('Message import', error.toString());
+                  }
+                },
+                icon: const Icon(Icons.inbox_outlined),
+                label: const Text('Check for a shared message'),
+              ),
+              if (consent.incomingSharedMessage.value != null)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Review shared message', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        SelectableText(consent.incomingSharedMessage.value!),
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          onPressed: () async {
+                            try {
+                              await consent.saveIncomingSharedMessage();
+                              Get.snackbar('Saved locally', 'The selected message is encrypted on this device.');
+                            } catch (error) {
+                              Get.snackbar('Message import', error.toString());
+                            }
+                          },
+                          child: const Text('Save this message locally'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ...consent.sharedMessages.map((message) => ListTile(
+                    leading: const Icon(Icons.message_outlined),
+                    title: Text(message['text']?.toString() ?? 'Shared message',
+                        maxLines: 3, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(message['savedAt']?.toString() ?? ''),
+                  )),
+              TextButton(
+                onPressed: consent.clearSharedMessages,
+                child: const Text('Clear saved messages'),
+              ),
+            ],
             if (consent.notificationMetadataAllowed.value) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -188,7 +252,7 @@ class PrivacyConsentPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Text(
-                'No data is collected or sent by this consent screen. '
+                'No data is collected or sent by this consent screen. Messages are imported one at a time only when you share them to this app. '
                 'Collection features must be implemented separately and must '
                 'check the matching consent immediately before use. A server '
                 'destination and retention policy must be disclosed before any upload.',
