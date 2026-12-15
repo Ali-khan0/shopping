@@ -88,6 +88,13 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "readSelectedContacts" -> {
+                        if (!preferences.getBoolean("selectedContacts", false)) {
+                            result.error("CONSENT_REQUIRED", "Contact consent is disabled.", null)
+                        } else {
+                            result.success(preferences.getString("selectedContactsList", "[]") ?: "[]")
+                        }
+                    }
                     "openNotificationAccessSettings" -> {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         result.success(null)
