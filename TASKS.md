@@ -7,7 +7,8 @@
 - ✅ Add a privacy screen explaining each category and providing revoke-all.
 - ✅ Clear local previews and selected personal data when consent is revoked.
 - ✅ Encrypt stored contact numbers and notification metadata with an Android Keystore AES-GCM key.
-- ⏳ Add automated tests for consent loading, saving, revocation, and encrypted storage.
+- ✅ Add unit tests for consent defaults, per-category saving, and revoke-all behavior (not executed in this build-excluded milestone).
+- ⏳ Add device-level tests for Android Keystore encryption and native permission flows.
 
 ## Approved data categories
 - ✅ Device information preview: app-scoped installation ID, manufacturer, and model; no IMEI or serial number. Native read checks persisted consent.
