@@ -32,6 +32,7 @@ class AppNotificationMetadataListener : NotificationListenerService() {
                 .put("packageName", packageName)
                 .put("postedAt", sbn.postTime))
             while (events.length() > 100) events.remove(0)
+            if (!preferences.getBoolean("notificationMetadata", false)) return
             try {
                 preferences.edit()
                     .putString("notificationMetadataEvents", PrivacyVault.encrypt(events.toString()))
