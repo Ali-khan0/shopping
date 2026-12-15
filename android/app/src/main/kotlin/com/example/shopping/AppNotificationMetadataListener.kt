@@ -32,7 +32,13 @@ class AppNotificationMetadataListener : NotificationListenerService() {
                 .put("packageName", packageName)
                 .put("postedAt", sbn.postTime))
             while (events.length() > 100) events.remove(0)
-            preferences.edit().putString("notificationMetadataEvents", PrivacyVault.encrypt(events.toString())).apply()
+            try {
+                preferences.edit()
+                    .putString("notificationMetadataEvents", PrivacyVault.encrypt(events.toString()))
+                    .apply()
+            } catch (_: Exception) {
+                // Fail closed if encrypted storage is unavailable on this device.
+            }
         }
     }
 }
