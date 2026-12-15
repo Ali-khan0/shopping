@@ -123,6 +123,63 @@ class PrivacyConsentPage extends StatelessWidget {
                 ),
               ),
             ],
+            if (consent.selectedContactsAllowed.value) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  try {
+                    await consent.pickContact();
+                  } catch (error) {
+                    Get.snackbar('Contact picker', error.toString());
+                  }
+                },
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('Choose a contact'),
+              ),
+              ...consent.selectedContacts.map((contact) => ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(contact['name']?.toString() ?? 'Contact'),
+                    subtitle: Text(contact['number']?.toString() ?? ''),
+                  )),
+            ],
+            if (consent.notificationMetadataAllowed.value) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await consent.openNotificationAccessSettings();
+                  } catch (error) {
+                    Get.snackbar('Notification access', error.toString());
+                  }
+                },
+                icon: const Icon(Icons.settings_outlined),
+                label: const Text('Open Android Notification Access'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await consent.loadNotificationMetadata();
+                  } catch (error) {
+                    Get.snackbar('Notification metadata', error.toString());
+                  }
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh app and time list'),
+              ),
+              ...consent.notificationEvents.map((event) => ListTile(
+                    leading: const Icon(Icons.notifications_none),
+                    title: Text(event['appName']?.toString() ?? 'App'),
+                    subtitle: Text(
+                      DateTime.fromMillisecondsSinceEpoch(
+                        (event['postedAt'] as num?)?.toInt() ?? 0,
+                      ).toLocal().toString(),
+                    ),
+                  )),
+              TextButton(
+                onPressed: consent.clearNotificationMetadata,
+                child: const Text('Clear notification history'),
+              ),
+            ],
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
